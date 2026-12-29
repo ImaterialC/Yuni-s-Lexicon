@@ -75,9 +75,12 @@ function createAudit(source) {
   function highlights(r) {
     const box = node('dl','guidance');
     const v = r.voice || {};
+    const appearances = r.subtype === 'npc_name' && r.notes?.startsWith('Appears in: ');
     for (const [key,value] of [
       ['Calls Yuuki',v.calls_yuuki],['Speaker hint',r.speaker_hint],['Target hint',r.target_hint],
-      ['Translation guidance',v.tl_guidance],['Notes',r.notes],['Tone',v.tone],
+      ['Translation guidance',v.tl_guidance],
+      appearances ? ['Appears in',r.notes.slice('Appears in: '.length)] : ['Notes',r.notes],
+      ['Tone',v.tone],
       ['First person',v.first_person_jp],['Speech markers',v.speech_markers_jp],
       ['Self-reference',r.self_ref_style],['Pronoun',r.pronoun],['Mode',r.mode],
       ['Enforcement',r.enforce],['Source',r.provenance]
@@ -88,7 +91,7 @@ function createAudit(source) {
       if (Array.isArray(value)) content.textContent = value.join(' · ');
       else content.append(fields(value));
       item.append(node('dt','',key),content);
-      if (['Translation guidance','Notes','Tone','Speech markers'].includes(key)) item.className = 'wide';
+      if (['Translation guidance','Notes','Appears in','Tone','Speech markers'].includes(key)) item.className = 'wide';
       box.append(item);
     }
     return box;

@@ -1,6 +1,7 @@
 """Build a standalone local catalog: python tools/build_catalog.py PATH_TO_PRICONNERE_TL MASTER_DB [--cdn CDN_ROOT]"""
 import argparse
 import base64
+from collections import Counter, defaultdict
 import hashlib
 import importlib
 import re
@@ -14,7 +15,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-PIN = "89f94f17f387b5aafa69801909caef812f49bd88"
+PIN = "2622d355d2c760680676dd59ca5740d082c930a3"
 ROOT = Path(__file__).resolve().parents[1]
 DOMAINS = ("characters", "nicknames", "guilds", "locations", "terms",
            "variants", "units", "rules", "honorifics")
@@ -186,21 +187,100 @@ def roster(db, links, names):
     for name in names.values():
         if "entity_id" in name:
             identities[name["entity_id"]]["related"].append(name)
-    # These are name records. Resolve their dialogue owner, never infer a
-    # playable unit or a family from the script, initials or an ID offset.
+    # A real-world portrait belongs to an existing resolved card. Require
+    # agreement with the independently resolved source, including alternate art.
     for source, jp in db.execute("SELECT unit_id, unit_name_jp FROM actual_unit_background ORDER BY unit_id"):
-        character = characters.get(links["comment_sources"].get(str(source)))
-        if character and jp and jp != character["jp"] and jp not in character["dbNames"]:
+        card = units.get(source - source % 100 + 1)
+        if not card or card["kind"] == "group" or source % 100 not in (31, 32):
+            continue
+        owner = card["glossary"]
+        if links["comment_sources"].get(str(source)) != owner:
+            continue
+        character = characters[owner]
+        if jp and jp != character["jp"] and jp not in character["dbNames"]:
             character["dbNames"].append(jp)
     return {
         "source": PIN, "domain": " / ".join(DOMAINS),
-        "exportVersion": 6, "story": list(story.values()),
+        "exportVersion": 7, "story": list(story.values()),
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "characters": list(characters.values()), "units": list(units.values()), "skills": skills,
     }
 
 
-def local_icons(data, cdn):
+def story_portraits(story, cdn, reader):
+    """Use a fresh focus and matching face in the same speaker turn only."""
+    import UnityPy
+
+    root = reader.resolve(strict=True)
+    sys.path.insert(0, str(root))
+    try:
+        from src.config import DEFAULT_FALLBACK_UNITY_VERSION
+        from src.story_deserializer import deserialize_story_raw
+    finally:
+        sys.path.pop(0)
+
+    UnityPy.config.FALLBACK_UNITY_VERSION = DEFAULT_FALLBACK_UNITY_VERSION
+    directory = cdn / "a/storydata"
+    counts = Counter(row["jp"] for row in story)
+    wanted = {jp for jp, count in counts.items() if count == 1}
+    if not wanted:
+        return {}
+    # JSON is only a shortlist. It cannot establish which portrait spoke.
+    pattern = re.compile(b"|".join(re.escape(jp.encode()) for jp in sorted(wanted)))
+    icons = {p.stem[10:]: p for p in (directory / "backlogicon").glob("icon_unit_*.png")}
+    votes = defaultdict(Counter)
+    sources = defaultdict(dict)
+    speakers = defaultdict(set)
+    skipped = 0
+    for file in sorted((directory / "assetbundle").glob("storydata_*.unity3d")):
+        sid = file.stem.removeprefix("storydata_")
+        if not re.fullmatch(r"\d{7}", sid):
+            continue
+        summary = directory / "data" / sid / (file.stem + ".json")
+        if summary.is_file() and not pattern.search(summary.read_bytes()):
+            continue
+        try:
+            bundle = UnityPy.load(file.read_bytes())
+            scripts = [o for o in bundle.objects if o.type.name == "TextAsset"]
+            if len(scripts) != 1:
+                skipped += 1
+                continue
+            script = scripts[0].read().m_Script
+            commands = deserialize_story_raw(script.encode("utf-8", "surrogateescape"))
+        except (ValueError, EOFError, OSError, UnicodeError) as exc:
+            print(f"Story {sid} · skipped {type(exc).__name__}")
+            skipped += 1
+            continue
+        focus = face = None
+        for command, args in commands:
+            if command.name == "FOCUS":
+                focus = args[0] if len(args) == 1 and args[0] in icons else None
+                face = None
+            elif command.name == "FACE":
+                face = args[0] if args else None
+            elif command.name == "PRINT":
+                name = args[0] if args else ""
+                if focus and focus == face and name in wanted:
+                    votes[name][focus] += 1
+                    sources[name].setdefault(focus, sid)
+                    speakers[focus].add(name)
+                focus = face = None
+            elif command.name in ("TOUCH", "GOTO", "CHOICE", "TAG", "LOG", "TITLE"):
+                focus = face = None
+    result = {}
+    for name, matches in votes.items():
+        # A costume can have multiple poses. Require repeated attribution
+        # and a unique leading pose. Never turn a tie into an identity.
+        top = matches.most_common(2)
+        art, turns = top[0]
+        if turns < 2 or len(speakers[art]) != 1 or (len(top) > 1 and top[1][1] == turns):
+            continue
+        result[name] = (icons[art], ["story", art, sources[name][art], turns])
+    print(f"Story focus & face · {len(result)} recurring speakers, {skipped} unreadable bundles")
+    return result
+
+
+def local_icons(data, cdn, reader=None):
     icons = {"unit": {}, "skill": {}, "story": {}}
     if not cdn:
         return icons
@@ -218,12 +298,28 @@ def local_icons(data, cdn):
         uid = unit["id"]
         art = uid + (30 if unit["profile"]["rarity"] >= 3 else 10)
         include("unit", uid, cdn / "a/unit/icon" / f"icon_unit_{art}.png")
+    portraits = story_portraits(data["story"], cdn, reader) if reader else {}
     for entry in data["story"]:
-        for table, uid in entry.pop("artCandidates", []):
-            include("story", entry["id"], cdn / "a/unit/icon" / f"icon_unit_{uid}.png")
+        candidates = entry.pop("artCandidates", [])
+        if entry["jp"] in portraits:
+            path, evidence = portraits[entry["jp"]]
+            include("story", entry["id"], path)
+            if entry["id"] in icons["story"]:
+                entry["artSource"] = evidence
+                continue
+        # Identical assets often occur on multiple enemy rows.
+        choices = {}
+        for table, uid in candidates:
+            path = cdn / "a/unit/icon" / f"icon_unit_{uid}.png"
+            if path.is_file():
+                choices.setdefault(path.read_bytes(), (table, uid, path))
+        if len(choices) == 1:
+            table, uid, path = next(iter(choices.values()))
+            include("story", entry["id"], path)
             if entry["id"] in icons["story"]:
                 entry["artSource"] = [table, uid]
-                break
+        elif choices:
+            entry["artAmbiguous"] = len(choices)
     types = {icon for _, _, icon in data["skills"].values() if icon}
     for icon in types:
         include("skill", icon, cdn / "a/icon/skill" / f"icon_skill_{icon}.png")
@@ -239,7 +335,8 @@ def fan_translations(data, folder):
     descriptions = [desc for _, desc, _ in data["skills"].values()]
     profiles = [u["profile"][field] for u in data["units"]
                 for field in ("catch_copy", "comment", "self_text")]
-    facts, real_names = [], set()
+    facts = []
+    real_names = {name for character in data["characters"] for name in character["dbNames"]}
     for unit in data["units"]:
         profile = unit["profile"]
         facts.extend(profile[field] for field in ("guild", "voice", "race", "age", "blood_type",
@@ -389,12 +486,12 @@ def skill_effects(data, folder, database, state_path):
     return effects
 
 
-def build(repo, database, cdn, state_path):
+def build(repo, database, cdn, state_path, reader=None):
     data = load_catalog(repo, database)
     folder = repo / "src/BepInEx/Translation/en/Text/0_MasterDB"
     data["translations"] = fan_translations(data, folder)
     data["effects"] = skill_effects(data, folder, database, state_path)
-    data["icons"] = local_icons(data, cdn)
+    data["icons"] = local_icons(data, cdn, reader)
     print(f"{len(data['story'])} NPCs and story entries, {len(data['locations'])} locations, "
           f"{len(data['terms'])} terms")
     web = ROOT / "web"
@@ -425,8 +522,10 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path, help="PriconneRe-TL Git checkout containing the pin")
     parser.add_argument("database", type=Path, help="Local master_cdb_derived.db (read-only)")
     parser.add_argument("--cdn", type=Path, help="Local CDN root with extracted a/unit and a/icon PNGs")
+    parser.add_argument("--story-reader", type=Path,
+                        help="Trusted Kyouka checkout with src/story_deserializer.py for story portraits")
     parser.add_argument("--skill-state", type=Path,
                         default=ROOT.parent / "Leave-it-to-Mimi/data/skill_effects/state.json",
                         help="Local Mimi skill popup mapping for the same master DB")
     args = parser.parse_args()
-    build(args.source, args.database, args.cdn, args.skill_state)
+    build(args.source, args.database, args.cdn, args.skill_state, args.story_reader)

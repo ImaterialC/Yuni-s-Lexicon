@@ -7,6 +7,7 @@ const profileFallback = new Map(Object.entries(data.profileFallback));
 const characters = new Map(data.characters.map(c => [c.id,c]));
 const units = new Map(data.units.map(u => [u.id,u]));
 const alternates = data.units.filter(u => u.kind !== 'reference');
+const raceTerms = data.terms.filter(term => term.subtype === 'race');
 const baseUrl = 'https://github.com/ImaterialC/PriconneRe-TL/blob/' + data.source +
             '/docs/glossary/';
 for (const c of characters.values()) c.cards = [units.get(c.reference)];
@@ -72,7 +73,37 @@ function uniqueNames(values) {
 
 function background(u) {
   const p = u.profile;
-  return uniqueNames([p.background_name,p.unlock_name]).filter(name => name !== u.jp);
+  return uniqueNames([p.background_name,p.unlock_name]).filter(name => normalize(name) !== normalize(u.jp));
+}
+
+function realNames(c) {
+  const names = uniqueNames([...c.dbNames,...background(units.get(c.reference))]);
+  return names.filter(name => normalize(name) !== normalize(c.jp));
+}
+
+function givenNames(c) {
+  return (c.related || []).filter(alias => alias.subtype?.startsWith('real_world_') ||
+    [1178,1179].includes(alias.id) || c.dbNames?.includes(alias.jp));
+}
+
+// A costume shares its character's biography. Never borrow a member's
+// biography for a group, or another unit's battle description or skills.
+function resolveProfile(u) {
+  const owner = u.kind === 'group' ? null : characters.get(u.glossary);
+  const base = owner ? units.get(owner.reference) : u;
+  const p = {...u.profile};
+  const usable = value => value != null && !/^(?:[-ー]+|test|[?？]+)?$/i.test(String(value).trim());
+  const shared = [];
+  for (const key of ['catch_copy','self_text','voice','guild','race','age','blood_type',
+                     'height','weight','favorite']) {
+    if (!usable(p[key])) p[key] = usable(base.profile[key]) ? base.profile[key] : '';
+    if (base !== u && p[key] && p[key] === base.profile[key]) shared.push(key);
+  }
+  if (!usable(p.birth_month) || !usable(p.birth_day)) {
+    p.birth_month = base.profile.birth_month;
+    p.birth_day = base.profile.birth_day;
+  }
+  return {p,owner,base,shared};
 }
 
 function searchable(values) {
@@ -80,8 +111,9 @@ function searchable(values) {
 }
 
 function unitTerms(u) {
-  const p = u.profile;
-  const facts = [...background(u),p.voice,p.guild,p.race,p.favorite];
+  const {p,owner} = resolveProfile(u);
+  const facts = [...(owner ? realNames(owner) : []),p.voice,p.guild,p.race,p.favorite,
+    p.catch_copy,p.self_text,p.comment];
   return {unit:u, direct:searchable([u.id,u.glossary,u.jp,u.en,p.kana]),
     related:searchable(facts.flatMap(v => [v,(translations.get(v) || profileFallback.get(v))?.[0]])),
     family:searchable(u.members.flatMap(id => {
@@ -108,6 +140,7 @@ const filters = {
     ['group','In a group',c => c.cards.some(u => u.kind === 'group')],
     ['alias','Real / alias',c => c.related.length || c.aliases_jp?.length || c.dbNames.length ||
       c.cards.some(u => u.kind !== 'group' && background(u).length)],
+    ['real','Real name',c => realNames(c).length || givenNames(c).length],
     ['avoid','With avoid',c => c.avoid?.length]
   ],
   alternates: [
@@ -124,6 +157,8 @@ for (const key of ['story','locations','terms']) {
   filters[key] = [['all','All entries',() => true],['avoid','With avoid',c => c.avoid?.length]];
 }
 filters.story.push(['npc','NPCs only',c => c.subtype === 'npc_name']);
+filters.story.push(['art','With portrait',c => data.icons.story[c.id]],
+  ['missing','Needs portrait',c => !data.icons.story[c.id]]);
 
 function findMatch(item, term) {
   let best = {rank:Infinity,unit:item.cards[0]?.unit,section:'Profile'};
@@ -245,17 +280,14 @@ function portrait(entry, id, group = 'unit') {
 function namePanel(c, panel) {
   const real = node('div','related');
   const aliases = node('div','related');
-  const names = uniqueNames([...(c.dbNames || []),...(c.cards || [])
-    .filter(u => u.kind !== 'group').flatMap(background)]);
+  const names = c.reference ? realNames(c) : (c.dbNames || []);
+  const given = givenNames(c);
   for (const jp of names) {
     if (jp !== c.jp && !c.related.some(r => r.jp === jp)) real.append(japanese('span',jp,'tag'));
   }
   for (const jp of c.aliases_jp || []) aliases.append(japanese('span',jp,'tag'));
   for (const alias of c.related || []) {
-    // Two reviewed real-world given names lack a subtype in this pinned glossary.
-    const isReal = alias.subtype?.startsWith('real_world_') || [1178,1179].includes(alias.id) ||
-      c.dbNames.includes(alias.jp);
-    const container = isReal ? real : aliases;
+    const container = given.includes(alias) ? real : aliases;
     const item = node('div','alias');
     item.append(japanese('span',alias.jp),node('small','','#' + alias.id),candidate(alias,alias.en));
     for (const other of alias.avoid || []) item.append(node('small','','Avoid'),candidate(alias,other));
@@ -290,28 +322,50 @@ function masterText(tag, original, showOriginal, profileField = false) {
 }
 
 function profile(u, showOriginal) {
-  const p = u.profile;
+  const {p,owner,base,shared} = resolveProfile(u);
   const area = node('div','bio');
   const story = node('div','story');
-  if (p.catch_copy) story.append(masterText('strong',p.catch_copy,showOriginal,true));
-  if (p.comment) story.append(masterText('p',p.comment,showOriginal,true));
-  if (p.self_text) story.append(masterText('blockquote',p.self_text,showOriginal,true));
+  function passage(key, title, tag) {
+    if (!p[key]) return;
+    const block = node('div','profile-passage');
+    const label = node('small','profile-label',title);
+    const source = shared.includes(key) ? base : u;
+    if (source !== u) label.append(node('span','shared-by',source.en));
+    label.title = (key === 'comment' ? 'unit_data.' : 'unit_profile.') + key + ' · #' + source.id;
+    block.append(label,masterText(tag,p[key],showOriginal,true));
+    story.append(block);
+  }
+  passage('catch_copy','Story headline','strong');
+  passage('self_text','Character quote','blockquote');
+  passage('comment','Battle description','p');
   const facts = node('dl','facts');
-  function fact(label, value, suffix = '') {
+  function fact(label, value, suffix = '', translated) {
     if (!value || value === '-') return;
     const item = node('div');
     const amount = /^\d+(\.\d+)?$/.test(value) ? value + suffix : String(value);
     const render = (tag,text) => /[・\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)
       ? masterText(tag,text,showOriginal,true) : node(tag,'',text);
-    item.append(render('dt',label),render('dd',amount));
+    const dd = translated && !showOriginal ? node('dd','',translated.en) : render('dd',amount);
+    if (translated) dd.title = 'Glossary #' + translated.id + ' · ' + translated.jp;
+    item.append(render('dt',label),dd);
     facts.append(item);
+  }
+  if (owner) {
+    const names = realNames(owner);
+    const given = givenNames(owner);
+    for (const name of names) fact('Real Name',name,'',given.find(a => a.jp === name));
+    for (const alias of given) {
+      if (!names.includes(alias.jp)) fact('Given name',alias.jp,'',alias);
+    }
   }
   if (p.overrides) {
     for (const [label,value] of p.overrides) fact(label,value);
   } else {
     fact('Guild',p.guild);
     fact('Voice',p.voice);
-    fact('Race',p.race);
+    const races = raceTerms.filter(term => term.jp === p.race);
+    const useGlossary = !translations.has(p.race) && !profileFallback.has(p.race) && races.length === 1;
+    fact('Race',p.race,'',useGlossary ? races[0] : null);
     fact('Age',p.age);
     if (p.birth_month && p.birth_day && p.birth_month !== '-' && p.birth_day !== '-') {
       const month = Number(p.birth_month);
@@ -326,7 +380,6 @@ function profile(u, showOriginal) {
     fact('Interests',p.favorite);
   }
   fact('Position',p.search_area_width);
-  for (const name of background(u)) fact('Real Name',name);
   area.append(story,facts);
   return area;
 }
@@ -434,9 +487,17 @@ function details(entry, match) {
     namePanel(entry,panel);
     panel.append(audit.entry(entry.id));
     if (mode === 'story') {
-      panel.append(node('small','art-source',entry.artSource ?
-        'Local CDN · ' + entry.artSource[0] + ' · Unit #' + entry.artSource[1] + ' · Exact Japanese name' :
-        'Initials · No matching portrait in this local export.'));
+      const [source,art,story,turns] = entry.artSource || [];
+      let caption = 'Initials · No matching portrait in this local export.';
+      if (source === 'story') {
+        caption = 'Local CDN · Story portrait #' + art + ' · Inferred from ' + turns +
+          ' matching speaker turns · Example story #' + story;
+      } else if (source) {
+        caption = 'Local CDN · ' + source + ' · Unit #' + art + ' · Exact Japanese name';
+      } else if (entry.artAmbiguous) {
+        caption = 'Initials · ' + entry.artAmbiguous + ' different portraits need review.';
+      }
+      panel.append(node('small','art-source',caption));
     }
     const source = node('a','','View glossary source');
     source.href = get('source').href;
