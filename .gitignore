@@ -1,0 +1,7 @@
+# Private offline master-data preview
+/index.html
+/.catalog-*.tmp
+*.db
+*.cdb
+*.db-wal
+*.db-shm

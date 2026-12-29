@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Translation Glossary · Yuni’s Lexicon</title>
+<style><!--catalog.css--></style>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="compare-icon" viewBox="0 0 24 24">
+    <path d="M3.5 10a8.7 8.7 0 0 1 15-4L21 9m0-5v5h-5M20.5 14a8.7 8.7 0 0 1-15 4L3 15m0 5v-5h5"/>
+  </symbol>
+  <symbol id="book" viewBox="0 0 40 40">
+    <path d="M20 35Q15 29 3 29V10l4 1m26 0 4-1v19q-12 0-17 6Z"/>
+    <path d="M20 31q-4-5-13-6V6q7 1 10 5m6 0q3-4 10-5v19q-9 1-13 6v-9"/>
+    <path class="solid" d="m20 6 1.8 6.2L27 15l-5.2 2.1L20 23l-2-5.9-5-2.1 5-2.8z"/>
+  </symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path class="solid" d="M12 0Q13 10 23 12 13 14 12 24 10 14 1 12 10 10 12 0"/></symbol>
+  <symbol id="thumb" viewBox="0 0 24 24"><path d="M7 10H3v11h4zm0 0c3-3 5-5 5-8 3 0 4 2 3 5l-.5 2H20a2 2 0 0 1 2 2.5l-2 8a2 2 0 0 1-2 1.5H7"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3q-1 .4-1 2m0 3h.01"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="filter-icon" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+  <symbol id="order-icon" viewBox="0 0 24 24"><path d="M6 20V4L2 8m4-4 4 4m3-2h8m-8 6h6m-6 6h4"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-6-6 6 6-6 6"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+</svg>
+<header>
+  <div class="bar"><div class="wrap nav">
+    <a class="brand" href="#top"><svg><use href="#book"/></svg>Yuni’s Lexicon</a>
+    <div class="navtools">
+      <span class="preview">Local preview</span>
+      <button id="guide"><svg><use href="#help"/></svg><span>Reading guide</span></button>
+      <button id="theme" aria-label="Switch to dark mode"><svg><use href="#moon"/></svg></button>
+    </div>
+  </div></div>
+  <div class="wrap hero">
+    <!--library.svg-->
+    <div class="heading">
+      <div class="kicker"><svg><use href="#star"/></svg>Princess Connect! Re:Dive</div>
+      <h1>Translation Glossary</h1>
+      <div class="summary">Japanese <svg><use href="#arrow"/></svg> English <i></i> <span id="total"></span></div>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="tools" role="search">
+    <div class="search control"><svg><use href="#search-icon"/></svg>
+      <input id="query" type="search" aria-label="Search names, units, skills or IDs" placeholder="Search names, units, skills or IDs…" autocomplete="off" spellcheck="false" aria-keyshortcuts="/">
+      <kbd>/</kbd>
+    </div>
+    <label class="control"><svg><use href="#filter-icon"/></svg>
+      <select id="filter" aria-label="Filter entries">
+      </select><svg><use href="#chevron"/></svg>
+    </label>
+    <label class="control"><svg><use href="#order-icon"/></svg>
+      <select id="order" aria-label="Sort entries">
+        <option value="id">Unit ID</option><option value="en">English A–Z</option>
+        <option value="reverse">English Z–A</option><option value="jp">Japanese</option>
+      </select><svg><use href="#chevron"/></svg>
+    </label>
+    <div class="views" role="group" aria-label="Layout">
+      <button id="rows" aria-label="List view" title="List view" aria-pressed="true"><svg><use href="#list"/></svg></button>
+      <button id="cards" aria-label="Card view" title="Card view" aria-pressed="false"><svg><use href="#grid"/></svg></button>
+    </div>
+  </div>
+  <div class="resultbar">
+    <div class="sections" role="group" aria-label="Browse by">
+      <button id="characters" aria-pressed="true">Characters <span></span></button>
+      <button id="alternates" aria-pressed="false">Alternate units <span></span></button>
+      <button id="story" aria-pressed="false">NPCs &amp; Story <span></span></button>
+      <button id="locations" aria-pressed="false">Locations <span></span></button>
+      <button id="terms" aria-pressed="false">Terms <span></span></button>
+      <button id="audit" aria-pressed="false">Glossary audit <span>9 files</span></button>
+    </div>
+    <div class="results"><span id="count" role="status"></span><button id="reset" hidden>Clear filters <svg><use href="#close"/></svg></button></div>
+  </div>
+  <div class="poll-note"><strong>Local poll preview</strong> <span>Votes and suggestions are private and reset on reload.</span></div>
+  <section id="auditView" aria-label="Glossary audit" hidden>
+    <nav id="domains" aria-label="Glossary files"></nav>
+    <div class="ledger">
+      <div id="auditHeading"></div>
+      <div id="auditRows"></div>
+    </div>
+  </section>
+  <div id="catalog">
+    <div class="columns labels" aria-hidden="true">
+      <span>Japanese</span><span>Fan Translation</span>
+      <span id="third"></span><span id="fourth"></span><span id="fifth"></span>
+    </div>
+    <div id="entries"></div>
+  </div>
+  <div id="empty" hidden><svg><use href="#search-icon"/></svg><h2>No matching entries</h2><p>Try another spelling or clear your filters.</p><button id="showall">Show all entries</button></div>
+  <footer><a id="source" target="_blank" rel="noopener">PriconneRe-TL · Glossary v4 <code></code><svg><use href="#link"/></svg></a><a href="#top">Back to top ↑</a></footer>
+  <noscript>Enable JavaScript to browse the local glossary.</noscript>
+</main>
+<dialog aria-labelledby="title">
+  <form method="dialog"><button aria-label="Close guide"><svg><use href="#close"/></svg></button></form>
+  <h2 id="title">Reading guide</h2>
+  <p>Press <kbd>/</kbd> to search. Search Japanese or English names, aliases, guilds, skill names or exact IDs. Open a character and select a unit to inspect its profile and skills. Use Alternate units to find the characters who share a name decision.</p>
+  <dl>
+    <dt>Glossary audit</dt><dd>Search all nine source files, including notes, voice guidance and rules. Open any record to read every source field. Calls to Yuuki brings together voice entries and protagonist nicknames. Speaker hints retain their original wording.</dd>
+    <dt>Local master data</dt><dd>Unit IDs must appear in unit_data, unit_profile, unit_background, unlock_unit_condition and unit_skill_data. This is a roster snapshot. It cannot establish current availability on a server. One reviewed reference unit represents each character, even when its name includes a costume.</dd>
+    <dt>Names and groups</dt><dd>Real names and aliases are searchable under the character. The NPCs &amp; Story tab lists glossary characters outside the roster. The NPC filter uses explicit glossary labels. Portraits use an exact Japanese name match in unit_data or unit_enemy_data and the first available local unit icon by ID. Initials indicate missing artwork. Group names use the members’ fan spellings in order. Each group has one unit ID shared across its members.</dd>
+    <dt>Source</dt><dd id="origin"></dd>
+    <dt>Skills and profiles</dt><dd>The circular arrows switch between Fan Translation and Original JP. Select a name along an evolution path to compare stages, or search for a skill in either language or by ID. Hover over English text to see its TXT source. Profiles use 0_MasterDB first and Character files for missing entries. A JP marker means no unique translation was matched.</dd>
+    <dt>Skill effects</dt><dd>Each stage shows its own effect text. Tokens like {1} stand for values supplied in battle. The preview links marked TXT rules to matching Mimi skill records without running the rules. It includes local edits at build time. Keep this preview private.</dd>
+    <dt>Fan Translation</dt><dd>The English spelling used in this revision of PriconneRe-TL.</dd>
+    <dt>Official Global</dt><dd>A dash means this snapshot has no verified Global spelling for the entry. It does not imply that the character was absent from Global.</dd>
+    <dt>Other Avoid</dt><dd>Spellings excluded for this character in the fan translation. They may be correct in other contexts.</dd>
+    <dt>Community</dt><dd>Support or oppose each spelling independently. Click your active reaction again to clear it. Use + Suggest on a base character. Follow the character buttons on alternate units to suggest a spelling for each member. These actions stay in this tab until reload. Discord and public totals are offline. Unit and skill icons come from the local CDN when available.</dd>
+  </dl>
+  <small id="revision"></small>
+</dialog>
+<script id="data" type="application/json"><!--data--></script>
+<script><!--audit.js-->
+<!--catalog.js--></script>
+</body>
+</html>
