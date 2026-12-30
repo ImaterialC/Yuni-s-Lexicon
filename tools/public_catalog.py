@@ -102,6 +102,36 @@ def project(sha):
     ] + [text(honorifics["policy"])])
 
 
+def publish_portraits(catalog, output):
+    # The glossary ID alone is insufficient if a unit is reassigned upstream.
+    source = ROOT / "web" / "portraits"
+    mapping = json.loads((source / "index.json").read_bytes())
+    folder = output / "portraits"
+    folder.mkdir()
+    images = {}
+    for row in catalog["rows"]:
+        key = str(row["id"])
+        if row["section"] not in ("characters", "groups", "story"):
+            continue
+        if mapping.get(key) != {"jp": row["jp"], "unit": row.get("unit")}:
+            continue
+        png = (source / f"{key}.png").read_bytes()
+        if not png.startswith(bytes.fromhex("89504e470d0a1a0a")):
+            raise ValueError(f"Invalid portrait for #{key}")
+        # A changed image changes the HTML digest and bypasses cached thumbnails.
+        fingerprint = hashlib.sha256(png).hexdigest()[:16]
+        filename = f"{key}-{fingerprint}.png"
+        (folder / filename).write_bytes(png)
+        row["portrait"] = images[row["id"]] = f"portraits/{filename}"
+    for row in catalog["rows"]:
+        if row["section"] == "names" and len(row["links"]) == 1:
+            parent = row["links"][0]
+            if parent in images:
+                row["portrait"] = images[parent]
+    covered = sum("portrait" in row for row in catalog["rows"])
+    print(f"Publishing {len(images)} portraits across {covered} entries")
+
+
 def build():
     sha = revision()
     live = None
@@ -118,6 +148,7 @@ def build():
     # Export only these files to a fresh artifact directory.
     output = ROOT / "_site"
     output.mkdir()
+    publish_portraits(catalog, output)
     html = (web / "public.html").read_text(encoding="utf-8")
     html = html.replace("<!--library-->", (web / "library.svg").read_text(encoding="utf-8"))
     html = html.replace("<!--css-->", (web / "catalog.css").read_text(encoding="utf-8"))

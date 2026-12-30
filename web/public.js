@@ -64,6 +64,19 @@ function entry(row) {
   portrait.style.setProperty('--wash',wash);
   portrait.style.setProperty('--letter',letter);
   portrait.setAttribute('aria-hidden','true');
+  if (row.portrait) {
+    const image = new Image();
+    image.alt = '';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.onload = () => portrait.classList.add('artwork');
+    image.onerror = () => {
+      portrait.classList.remove('artwork');
+      image.remove();
+    };
+    portrait.append(image);
+    image.src = row.portrait;
+  }
   const name = node('div');
   const jp = node('strong','',row.jp);
   jp.lang = 'ja';
