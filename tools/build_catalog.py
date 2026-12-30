@@ -494,6 +494,11 @@ def build(repo, database, cdn, state_path, reader=None):
     data["icons"] = local_icons(data, cdn, reader)
     print(f"{len(data['story'])} NPCs and story entries, {len(data['locations'])} locations, "
           f"{len(data['terms'])} terms")
+    from display import local_catalog, snapshot
+    write_local(local_catalog(snapshot(data), repo))
+
+
+def render_catalog(data):
     web = ROOT / "web"
     html = (web / "page.html").read_text(encoding="utf-8")
     # JSON must not terminate its script element, even inside a quoted string.
@@ -505,6 +510,11 @@ def build(repo, database, cdn, state_path, reader=None):
         if html.count(slot) != 1:
             raise ValueError(f"Missing or repeated slot {name}")
         html = html.replace(slot, contents)
+    return html
+
+
+def write_local(data):
+    html = render_catalog(data)
     output = ROOT / "index.html"
     with tempfile.NamedTemporaryFile(dir=ROOT, delete=False, prefix=".catalog-", suffix=".tmp") as file:
         staged = Path(file.name)

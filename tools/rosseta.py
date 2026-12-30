@@ -38,16 +38,18 @@ def verify():
             content = response.read()
             checksum.update(content)
             if name == "index.html":
-                portraits = re.findall(rb'"portrait":"(portraits/[0-9]+-([0-9a-f]{16})[.]png)"', content)
+                images = re.findall(rb'"((?:portraits|skills)/[0-9]+-([0-9a-f]{16})[.]png)"', content)
     if checksum.hexdigest() != digest:
         raise SystemExit("Published HTML or avatar differs. Discord skipped.")
-    if not portraits:
-        raise SystemExit("Missing portrait references. Discord skipped.")
-    path, fingerprint = portraits[0]
-    with urllib.request.urlopen(SITE + path.decode("ascii"), timeout=25) as response:
-        if hashlib.sha256(response.read()).hexdigest()[:16] != fingerprint.decode("ascii"):
-            raise SystemExit("Published portrait differs. Discord skipped.")
-    print(f"Verified live portrait {path.decode('ascii')} ({len(portraits)} linked entries)")
+    for prefix in (b"portraits/", b"skills/"):
+        links = [(path, tag) for path, tag in images if path.startswith(prefix)]
+        if not links:
+            raise SystemExit("Missing image references. Discord skipped.")
+        path, fingerprint = links[0]
+        with urllib.request.urlopen(SITE + path.decode("ascii"), timeout=25) as response:
+            if hashlib.sha256(response.read()).hexdigest()[:16] != fingerprint.decode("ascii"):
+                raise SystemExit("Published image differs. Discord skipped.")
+        print(f"Verified live image {path.decode('ascii')} ({len(links)} references)")
     print(f"Verified edition {live['edition']} at {SITE} ({live['count']} entries, {live['source']})")
 
 

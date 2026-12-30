@@ -1,17 +1,16 @@
-"""Build only the public glossary projection. Never read the offline index or a game DB."""
+"""Publish the same reader as the standalone export, using the latest merged glossary."""
 import hashlib
 import json
 import os
-from pathlib import Path
+from build_catalog import ROOT, DOMAINS, render_catalog
+from display import assemble
 import re
 import urllib.error
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[1]
 SITE = "https://imaterialc.github.io/Yuni-s-Lexicon/"
 UPSTREAM = "ImaterialC/PriconneRe-TL"
 COLLECTIONS = ("characters", "nicknames", "guilds", "locations", "terms", "variants")
-DOMAINS = (*COLLECTIONS, "units", "rules", "honorifics")
 ICON = "fav_push_notif_129301.png"
 
 
@@ -30,106 +29,29 @@ def revision():
     return sha
 
 
-def text(value):
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError("Expected nonempty display text")
-    return value
-
-
-def strings(values):
-    if not isinstance(values, list):
-        raise ValueError("Expected a list of strings")
-    return [text(value) for value in values]
-
-
 def project(sha):
-    def fetch(name):
-        return read_json(f"https://raw.githubusercontent.com/{UPSTREAM}/{sha}/docs/glossary/{name}.json")
-
-    manifest = fetch("manifest")
-    if manifest["schema_version"] != 4 or manifest["files"] != {d: f"{d}.json" for d in DOMAINS}:
-        raise ValueError("Review the changed glossary contract before publishing")
-    units = fetch("units")
-    references = {}
-    for unit, owner in units["references"].items():
-        if not unit.isdecimal() or type(owner) is not int or owner in references:
-            raise ValueError("Invalid unit reference")
-        references[owner] = unit
-    entries = {}
-    for domain in COLLECTIONS:
-        rows = fetch(domain)
-        if not isinstance(rows, list) or not rows:
-            raise ValueError(f"Empty or invalid collection {domain}")
-        for row in rows:
-            if row.get("status", "active") != "active":
-                continue
-            key = row["id"]
-            if type(key) is not int or key <= 0 or key in entries:
-                raise ValueError("Invalid or duplicate glossary ID")
-            section = domain
-            if domain == "characters":
-                if row.get("members"):
-                    section = "groups"
-                elif row.get("entity_id"):
-                    section = "names"
-                elif key not in references:
-                    section = "story"
-            entry = dict(id=key, section=section, jp=text(row["jp"]), en=text(row["en"]),
-                         aliases=strings(row.get("aliases_jp", [])), avoid=strings(row.get("avoid", [])))
-            for field in ("subtype", "speaker_hint", "target_hint", "plural_en"):
-                if field in row:
-                    entry[field] = text(row[field])
-            if row.get("voice", {}).get("calls_yuuki"):
-                entry["address"] = text(row["voice"]["calls_yuuki"])
-            if key in references:
-                entry["unit"] = references[key]
-            entry["links"] = [row["entity_id"]] if "entity_id" in row else row.get("members", [])
-            entries[key] = entry
-
-    def character(key):
-        return type(key) is int and key in entries and entries[key]["section"] in ("characters", "story", "groups")
-
-    if not references or not all(character(key) for key in references):
-        raise ValueError("Broken reference roster")
-    for row in entries.values():
-        if not isinstance(row["links"], list) or any(
-                target == row["id"] or not character(target) for target in row["links"]):
-            raise ValueError(f"Invalid identity link for {row['id']}")
-    honorifics = fetch("honorifics")
-    policy = fetch("rules")["meta"]["policy"]
-    return dict(source=sha, rows=list(entries.values()), policy=[
-        text(policy[key]) for key in ("default_avatar_spelling", "long_vowels", "real_world_names", "source_scope")
-    ] + [text(honorifics["policy"])])
+    base = f"https://raw.githubusercontent.com/{UPSTREAM}/{sha}/docs/glossary/"
+    audit = {key: read_json(base + key + ".json") for key in ("manifest", *DOMAINS)}
+    export = json.loads((ROOT / "web/display.json").read_bytes())
+    return assemble(export, audit, sha)
 
 
-def publish_portraits(catalog, output):
-    # The glossary ID alone is insufficient if a unit is reassigned upstream.
-    source = ROOT / "web" / "portraits"
-    mapping = json.loads((source / "index.json").read_bytes())
-    folder = output / "portraits"
-    folder.mkdir()
-    images = {}
-    for row in catalog["rows"]:
-        key = str(row["id"])
-        if row["section"] not in ("characters", "groups", "story"):
-            continue
-        if mapping.get(key) != {"jp": row["jp"], "unit": row.get("unit")}:
-            continue
-        png = (source / f"{key}.png").read_bytes()
-        if not png.startswith(bytes.fromhex("89504e470d0a1a0a")):
-            raise ValueError(f"Invalid portrait for #{key}")
-        # A changed image changes the HTML digest and bypasses cached thumbnails.
-        fingerprint = hashlib.sha256(png).hexdigest()[:16]
-        filename = f"{key}-{fingerprint}.png"
-        (folder / filename).write_bytes(png)
-        row["portrait"] = images[row["id"]] = f"portraits/{filename}"
-    for row in catalog["rows"]:
-        if row["section"] == "names" and len(row["links"]) == 1:
-            parent = row["links"][0]
-            if parent in images:
-                row["portrait"] = images[parent]
-    covered = sum("portrait" in row for row in catalog["rows"])
-    print(f"Publishing {len(images)} portraits across {covered} entries")
+def publish_icons(catalog, output):
+    for group, images in catalog["icons"].items():
+        directory = {"skill": "skills", "unit": "portraits", "story": "portraits"}[group]
+        folder = output / directory
+        folder.mkdir(exist_ok=True)
+        for key, name in images.items():
+            if not re.fullmatch(r"(?:unit-|skill-)?[0-9]+[.]png", name) or not key.isdecimal():
+                raise ValueError("Unexpected image path")
+            png = (ROOT / "web/portraits" / name).read_bytes()
+            if not png.startswith(bytes.fromhex("89504e470d0a1a0a")):
+                raise ValueError(f"Invalid {group} icon for #{key}")
+            fingerprint = hashlib.sha256(png).hexdigest()[:16]
+            filename = f"{key}-{fingerprint}.png"
+            (folder / filename).write_bytes(png)
+            images[key] = f"{directory}/{filename}"
+        print(f"Publishing {len(images)} {group} icons")
 
 
 def build():
@@ -144,24 +66,21 @@ def build():
         print("Public edition already current.")
         return
     catalog = project(sha)
-    web = ROOT / "web"
-    # Export only these files to a fresh artifact directory.
     output = ROOT / "_site"
     output.mkdir()
-    publish_portraits(catalog, output)
-    html = (web / "public.html").read_text(encoding="utf-8")
-    html = html.replace("<!--library-->", (web / "library.svg").read_text(encoding="utf-8"))
-    html = html.replace("<!--css-->", (web / "catalog.css").read_text(encoding="utf-8"))
-    html = html.replace("<!--script-->", (web / "public.js").read_text(encoding="utf-8"))
-    payload = json.dumps(catalog, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    page = html.replace("<!--data-->", payload).encode()
+    publish_icons(catalog, output)
+    page = render_catalog(catalog).encode()
+    print(f"Publishing {len(catalog['units'])} units, {len(catalog['skills'])} skills, "
+          f"{len(catalog['effects'])} effect groups")
+    count = sum(row.get("status", "active") == "active"
+                for key in COLLECTIONS for row in catalog["audit"][key])
     avatar = (ROOT / ICON).read_bytes()
     digest = hashlib.sha256(page + avatar).hexdigest()
     if live and live["digest"] == digest:
         print("No public changes.")
         return
     release = dict(source=sha, publisher=os.environ["GITHUB_SHA"], digest=digest,
-                   edition=live["edition"] + 1 if live else 1, count=len(catalog["rows"]))
+                   edition=live["edition"] + 1 if live else 1, count=count)
     (output / "index.html").write_bytes(page)
     (output / ICON).write_bytes(avatar)
     (output / "release.json").write_text(json.dumps(release), encoding="utf-8")

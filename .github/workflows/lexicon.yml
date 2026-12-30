@@ -6,7 +6,12 @@ on:
       - .github/workflows/lexicon.yml
       - tools/public_catalog.py
       - tools/rosseta.py
-      - web/public.*
+      - tools/build_catalog.py
+      - tools/display.py
+      - web/page.html
+      - web/audit.js
+      - web/catalog.js
+      - web/display.json
       - web/portraits/**
       - web/catalog.css
       - web/library.svg
@@ -80,7 +85,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Confirm live HTML and avatar
+      - name: Confirm live HTML, avatar, portraits and skill icons
         run: python3 -B tools/rosseta.py verify
       - name: Announce the published edition
         env:

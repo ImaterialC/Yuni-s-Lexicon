@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Translation Glossary · Yuni’s Lexicon</title>
+<meta name="description" content="Search the Japanese to English fan translation glossary for Princess Connect! Re:Dive.">
+<link rel="icon" type="image/png" href="fav_push_notif_129301.png">
+<link rel="apple-touch-icon" href="fav_push_notif_129301.png">
+<meta property="og:title" content="Yuni’s Lexicon · PriconneRe-TL">
+<meta property="og:description" content="Browse the Japanese to English fan translation glossary for Princess Connect! Re:Dive.">
+<meta property="og:image" content="https://imaterialc.github.io/Yuni-s-Lexicon/fav_push_notif_129301.png">
 <style><!--catalog.css--></style>
 </head>
 <body>
@@ -37,7 +43,7 @@
   <div class="bar"><div class="wrap nav">
     <a class="brand" href="#top"><svg><use href="#book"/></svg>Yuni’s Lexicon</a>
     <div class="navtools">
-      <span class="preview">Local preview</span>
+      <span class="preview">Read only</span>
       <button id="guide"><svg><use href="#help"/></svg><span>Reading guide</span></button>
       <button id="theme" aria-label="Switch to dark mode"><svg><use href="#moon"/></svg></button>
     </div>
@@ -83,7 +89,7 @@
     </div>
     <div class="results"><span id="count" role="status"></span><button id="reset" hidden>Clear filters <svg><use href="#close"/></svg></button></div>
   </div>
-  <div class="poll-note"><strong>Local poll preview</strong> <span>Votes and suggestions are private and reset on reload.</span></div>
+  <div class="poll-note"><strong>Poll preview</strong> <span>Votes and suggestions are private and reset on reload.</span></div>
   <section id="auditView" aria-label="Glossary audit" hidden>
     <nav id="domains" aria-label="Glossary files"></nav>
     <div class="ledger">
@@ -100,7 +106,7 @@
   </div>
   <div id="empty" hidden><svg><use href="#search-icon"/></svg><h2>No matching entries</h2><p>Try another spelling or clear your filters.</p><button id="showall">Show all entries</button></div>
   <footer><a id="source" target="_blank" rel="noopener">PriconneRe-TL · Glossary v4 <code></code><svg><use href="#link"/></svg></a><a href="#top">Back to top ↑</a></footer>
-  <noscript>Enable JavaScript to browse the local glossary.</noscript>
+  <noscript>Enable JavaScript to browse the glossary.</noscript>
 </main>
 <dialog aria-labelledby="title">
   <form method="dialog"><button aria-label="Close guide"><svg><use href="#close"/></svg></button></form>
@@ -108,15 +114,15 @@
   <p>Press <kbd>/</kbd> to search. Search Japanese or English names, aliases, guilds, skill names or exact IDs. Open a character and select a unit to inspect its profile and skills. Use Alternate units to find the characters who share a name decision.</p>
   <dl>
     <dt>Glossary audit</dt><dd>Search all nine source files, including notes, voice guidance and rules. Open any record to read every source field. Calls to Yuuki brings together voice entries and protagonist nicknames. Speaker hints retain their original wording.</dd>
-    <dt>Local master data</dt><dd>Unit IDs must appear in unit_data, unit_profile, unit_background, unlock_unit_condition and unit_skill_data. This is a roster snapshot. It cannot establish current availability on a server. One reviewed reference unit represents each character, even when its name includes a costume.</dd>
+    <dt>Master data</dt><dd>Unit IDs must appear in unit_data, unit_profile, unit_background, unlock_unit_condition and unit_skill_data. This is a roster snapshot. It cannot establish current availability on a server. One reviewed reference unit represents each character, even when its name includes a costume.</dd>
     <dt>Names and groups</dt><dd>Real names and aliases are searchable under the character. The NPCs &amp; Story tab lists glossary characters outside the roster. The NPC filter uses explicit glossary labels. Portraits use an exact Japanese name match in unit_data or unit_enemy_data and the first available local unit icon by ID. Initials indicate missing artwork. Group names use the members’ fan spellings in order. Each group has one unit ID shared across its members.</dd>
     <dt>Source</dt><dd id="origin"></dd>
     <dt>Skills and profiles</dt><dd>The circular arrows switch between Fan Translation and Original JP. Select a name along an evolution path to compare stages, or search for a skill in either language or by ID. Hover over English text to see its TXT source. Profiles use 0_MasterDB first and Character files for missing entries. A JP marker means no unique translation was matched.</dd>
-    <dt>Skill effects</dt><dd>Each stage shows its own effect text. Tokens like {1} stand for values supplied in battle. The preview links marked TXT rules to matching Mimi skill records without running the rules. It includes local edits at build time. Keep this preview private.</dd>
+    <dt>Skill effects</dt><dd>Each stage shows its own effect text. Tokens like {1} stand for values supplied in battle. The preview links marked TXT rules to matching Mimi skill records without running the rules.</dd>
     <dt>Fan Translation</dt><dd>The English spelling used in this revision of PriconneRe-TL.</dd>
     <dt>Official Global</dt><dd>A dash means this snapshot has no verified Global spelling for the entry. It does not imply that the character was absent from Global.</dd>
     <dt>Other Avoid</dt><dd>Spellings excluded for this character in the fan translation. They may be correct in other contexts.</dd>
-    <dt>Community</dt><dd>Support or oppose each spelling independently. Click your active reaction again to clear it. Use + Suggest on a base character. Follow the character buttons on alternate units to suggest a spelling for each member. These actions stay in this tab until reload. Discord and public totals are offline. Unit and skill icons come from the local CDN when available.</dd>
+    <dt>Community</dt><dd>Support or oppose each spelling independently. Click your active reaction again to clear it. Use + Suggest on a base character. Follow the character buttons on alternate units to suggest a spelling for each member. These actions stay in this tab until reload. Votes are not sent to Discord or counted publicly. Unit and skill icons come from the CDN snapshot when available.</dd>
   </dl>
   <small id="revision"></small>
 </dialog>

@@ -488,12 +488,12 @@ function details(entry, match) {
     panel.append(audit.entry(entry.id));
     if (mode === 'story') {
       const [source,art,story,turns] = entry.artSource || [];
-      let caption = 'Initials · No matching portrait in this local export.';
+      let caption = 'Initials · No matching portrait in this export.';
       if (source === 'story') {
-        caption = 'Local CDN · Story portrait #' + art + ' · Inferred from ' + turns +
+        caption = 'CDN · Story portrait #' + art + ' · Inferred from ' + turns +
           ' matching speaker turns · Example story #' + story;
       } else if (source) {
-        caption = 'Local CDN · ' + source + ' · Unit #' + art + ' · Exact Japanese name';
+        caption = 'CDN · ' + source + ' · Unit #' + art + ' · Exact Japanese name';
       } else if (entry.artAmbiguous) {
         caption = 'Initials · ' + entry.artAmbiguous + ' different portraits need review.';
       }
@@ -622,7 +622,7 @@ function candidate(entry, text) {
       refresh();
     },key);
     button.value = key;
-    button.title = label + ' ' + text + ' · Local preview';
+    button.title = label + ' ' + text + ' · Poll preview';
     button.setAttribute('aria-label',label + ' ' + text + ' for ' + entry.jp);
     button.append(icon('thumb'),node('span'));
     controls.append(button);
@@ -831,11 +831,27 @@ get('theme').onclick = () => {
 for (const key of Object.keys(indexes)) get(key).onclick = () => changeMode(key);
 get('audit').onclick = () => changeMode('audit');
 get('total').textContent = units.size + ' units';
-get('origin').textContent = 'Local CDN · ' + Object.keys(data.icons.unit).length + ' unit portraits · ' +
+get('origin').textContent = 'CDN · ' + Object.keys(data.icons.unit).length + ' unit portraits · ' +
   Object.keys(data.icons.story).length + ' story portraits · ' +
   Object.keys(data.icons.skill).length + ' skill icons';
 get('source').querySelector('code').textContent = data.source.slice(0,7);
 get('revision').textContent = 'PriconneRe-TL · ' + data.domain + ' · ' + data.source +
   ' · Export v' + data.exportVersion + ' · ' + new Date(data.generated).toUTCString();
 layout();
-changeMode('characters');
+function openBookmark() {
+  const id = Number(location.hash.match(/^#entry-(\d+)$/)?.[1]);
+  if (!id) return false;
+  const group = alternates.find(u => u.kind === 'group' && u.glossary === id);
+  const target = group?.id || id;
+  const section = Object.keys(indexes).find(key => indexes[key].some(item => item.entry.id === target));
+  query.value = '#' + target;
+  changeMode(section || 'audit');
+  const button = get('toggle-' + target);
+  if (button) {
+    button.click();
+    button.closest('article').scrollIntoView({block:'start'});
+  }
+  return true;
+}
+window.addEventListener('hashchange',openBookmark);
+if (!openBookmark()) changeMode('characters');
