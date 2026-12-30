@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/lexicon.yml
       - tools/public_catalog.py
+      - tools/release_guard.py
       - tools/rosseta.py
       - tools/build_catalog.py
       - tools/display.py

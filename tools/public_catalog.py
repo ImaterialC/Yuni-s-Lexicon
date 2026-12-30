@@ -4,6 +4,7 @@ import json
 import os
 from build_catalog import ROOT, DOMAINS, render_catalog
 from display import assemble
+from release_guard import guard
 import re
 import urllib.error
 import urllib.request
@@ -33,7 +34,7 @@ def project(sha):
     base = f"https://raw.githubusercontent.com/{UPSTREAM}/{sha}/docs/glossary/"
     audit = {key: read_json(base + key + ".json") for key in ("manifest", *DOMAINS)}
     export = json.loads((ROOT / "web/display.json").read_bytes())
-    return assemble(export, audit, sha)
+    return assemble(export, audit, sha), audit
 
 
 def publish_icons(catalog, output):
@@ -65,7 +66,7 @@ def build():
     if live and live["source"] == sha and live["publisher"] == os.environ["GITHUB_SHA"]:
         print("Public edition already current.")
         return
-    catalog = project(sha)
+    catalog, audit = project(sha)
     output = ROOT / "_site"
     output.mkdir()
     publish_icons(catalog, output)
@@ -76,12 +77,13 @@ def build():
                 for key in COLLECTIONS for row in catalog["audit"][key])
     avatar = (ROOT / ICON).read_bytes()
     digest = hashlib.sha256(page + avatar).hexdigest()
+    (output / "index.html").write_bytes(page)
+    guard(output, audit, sha, live, SITE, ICON)
     if live and live["digest"] == digest:
         print("No public changes.")
         return
     release = dict(source=sha, publisher=os.environ["GITHUB_SHA"], digest=digest,
                    edition=live["edition"] + 1 if live else 1, count=count)
-    (output / "index.html").write_bytes(page)
     (output / ICON).write_bytes(avatar)
     (output / "release.json").write_text(json.dumps(release), encoding="utf-8")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
